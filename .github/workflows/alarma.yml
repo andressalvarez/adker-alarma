@@ -1,0 +1,45 @@
+# Alarma de caída: cada 5 minutos pregunta a las direcciones públicas si responden.
+# Si alguna no responde, abre un aviso (issue) y la corrida queda en rojo: GitHub avisa por correo.
+# Cuando todo vuelve, cierra el aviso con un comentario (otro correo).
+name: Alarma de caída
+
+on:
+  schedule:
+    # GitHub no permite menos de 5 minutos. Se evita el minuto :00, que es el más congestionado.
+    - cron: "2-59/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      url_prueba:
+        description: "Solo para probar el aviso: una dirección que NO existe"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: alarma
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      URL_PRUEBA: ${{ inputs.url_prueba }}
+    steps:
+      - name: Mantener activa la programación
+        # GitHub apaga los horarios de un repositorio público tras 60 días sin actividad.
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/alarma.yml/enable" >/dev/null || true
+
+      - name: Traer el guion de revisión
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/contents/revisar.sh?ref=${GITHUB_SHA}" \
+            -H "Accept: application/vnd.github.raw" > revisar.sh
+
+      - name: Revisar que producción responde
+        run: bash revisar.sh
