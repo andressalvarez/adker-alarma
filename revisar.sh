@@ -80,7 +80,12 @@ if [ "${#CAIDOS[@]}" -gt 0 ]; then
     lectura="No cayeron todos: el servidor sigue arriba y falló solo lo marcado en rojo."
   fi
   titulo="🔴 No responde: $(IFS=', '; echo "${NOMBRES[*]}")"
-  cuerpo="**Detectado a las ${AHORA} (hora Bogotá).**
+  # El aviso se asigna al dueño del repositorio y lo menciona: así GitHub le escribe por correo
+  # aunque no tenga marcado "vigilar" este repositorio.
+  dueno="${GITHUB_REPOSITORY_OWNER:-}"
+  para=""
+  [ -n "$dueno" ] && para="Aviso para @${dueno}."
+  cuerpo="**Detectado a las ${AHORA} (hora Bogotá).** ${para}
 
 ${DETALLE}
 ${lectura}
@@ -88,7 +93,9 @@ ${lectura}
 Este aviso se cierra solo cuando todo vuelva a responder."
   echo "::error::${titulo}"
   if [ "$EN_ACTIONS" = 1 ] && [ -z "$abierto" ]; then
-    gh issue create --title "$titulo" --label "$ETIQUETA" --body "$cuerpo" || echo "::warning::No se pudo abrir el aviso"
+    gh issue create --title "$titulo" --label "$ETIQUETA" --body "$cuerpo" --assignee "$dueno" \
+      || gh issue create --title "$titulo" --label "$ETIQUETA" --body "$cuerpo" \
+      || echo "::warning::No se pudo abrir el aviso"
   fi
   exit 1
 fi
